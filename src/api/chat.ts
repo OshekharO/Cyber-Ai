@@ -1,10 +1,10 @@
 import { SYSTEM_PROMPT } from '../lib/prompts.ts';
 const API_URL = (import.meta.env.VITE_REQUESTY_API_URL as string | undefined) ?? 'https://router.requesty.ai/v1/chat/completions';
 const API_TOKEN = import.meta.env.VITE_REQUESTY_API_TOKEN as string | undefined;
-const API_MODEL = (import.meta.env.VITE_REQUESTY_MODEL as string | undefined) ?? 'nemotron-3-super-120b-a12b';
+const API_MODEL = (import.meta.env.VITE_REQUESTY_MODEL as string | undefined) ?? 'nvidia/nemotron-3-ultra-550b-a55b';
 const API_FALLBACK_MODELS = [
-  'nemotron-3.5-lightning-30b-a3b',
-  'nemotron-3-ultra-550b-a55b',
+  'nvidia/nemotron-3.5-lightning-30b-a3b',
+  'deepinfra/nvidia/NVIDIA-Nemotron-3-Super-120B-A12B',
 ];
 const BRAVE_API_URL = 'https://api.search.brave.com/res/v1/chat/completions';
 const CORS_PROXY = 'https://cors-bypasser-pro.vercel.app/';
@@ -164,17 +164,14 @@ async function tryModels(messages: ChatMessage[], signal: AbortSignal): Promise<
       return { res, model };
     }
 
-    // 404 means model not found — try next model
-    if (res.status === 404) {
-      lastRes = res;
-      continue;
-    }
-
-    // Other error — stop trying
-    return { res, model };
+    // Try the next model on any non-OK status. Requesty returns 400 for an
+    // unknown model ID and 402 when a provider is out of credit, so we cannot
+    // rely on 404 alone to advance to the fallbacks.
+    lastRes = res;
   }
 
-  // All models failed
+  // All models failed — surface the last response so the caller can decide
+  // whether to fall back to Brave.
   return { res: lastRes ?? new Response(null, { status: 404 }), model: models[0] };
 }
 
@@ -213,12 +210,10 @@ export async function streamChat(
   }
 
   if (!useFallback && res && !res.ok) {
-    // Fallback to Brave for rate limits, server errors, or model not found (404)
-    if (res.status === 404 || res.status === 429 || res.status >= 500) {
-      useFallback = true;
-    } else {
-      throw classifyError(null, res.status);
-    }
+    // Any non-OK primary response (400 invalid model, 402 out of credit,
+    // 404 unknown model, 429 rate limit, 5xx server error) should fall back
+    // to Brave rather than surfacing an error to the user.
+    useFallback = true;
   }
 
   // Use Brave API as fallback
