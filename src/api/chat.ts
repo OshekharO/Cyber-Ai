@@ -7,7 +7,7 @@ const API_FALLBACK_MODELS = [
   'deepinfra/nvidia/NVIDIA-Nemotron-3-Super-120B-A12B',
 ];
 const BRAVE_API_URL = 'https://api.search.brave.com/res/v1/chat/completions';
-const CORS_PROXY = 'https://cors-bypasser-pro.vercel.app/';
+const CORS_PROXY = 'https://cors.serverio.workers.dev/';
 const BRAVE_API_TOKEN = import.meta.env.VITE_BRAVE_API_TOKEN as string | undefined;
 
 export type ChatRole = 'system' | 'user' | 'assistant';
@@ -102,7 +102,7 @@ async function callBraveAPI(
   }];
 
   // Use CORS proxy to avoid 405 Method Not Allowed error
-  const res = await fetch(`${CORS_PROXY}proxy`, {
+  const res = await fetch(CORS_PROXY, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
