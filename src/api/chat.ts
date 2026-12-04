@@ -101,25 +101,20 @@ async function callBraveAPI(
     content: finalContent,
   }];
 
-  // Use CORS proxy to avoid 405 Method Not Allowed error
-  const res = await fetch(CORS_PROXY, {
+  // Use CORS proxy to avoid 405 Method Not Allowed error.
+  // serverio proxy contract: POST to `?url=<encoded target>` with the target's
+  // own headers and body sent directly (no {url,method,headers,body} envelope).
+  const proxyUrl = `${CORS_PROXY}?url=${encodeURIComponent(BRAVE_API_URL)}`;
+  const res = await fetch(proxyUrl, {
     method: 'POST',
     headers: {
+      'X-Subscription-Token': BRAVE_API_TOKEN,
+      'Accept': 'application/json',
       'Content-Type': 'application/json',
     },
     body: JSON.stringify({
-      url: BRAVE_API_URL,
-      method: 'POST',
-      headers: {
-        'X-Subscription-Token': BRAVE_API_TOKEN,
-        'Accept': 'application/json',
-        'Accept-Encoding': 'gzip',
-        'Content-Type': 'application/json',
-      },
-      body: {
-        stream: false,
-        messages: braveMessages,
-      },
+      stream: false,
+      messages: braveMessages,
     }),
     signal,
   });
